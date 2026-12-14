@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Four-Operation Calculator</title>
+<style>
+  body { font-family: system-ui, sans-serif; background: #f3f4f6; display: flex; justify-content: center; padding: 40px 16px; }
+  .card { background: #fff; padding: 24px; border-radius: 12px; width: 100%; max-width: 360px; box-shadow: 0 2px 10px rgba(0,0,0,.1); }
+  h1 { font-size: 1.3rem; margin-top: 0; }
+  label { display: block; margin: 12px 0 4px; font-size: .9rem; }
+  input { width: 100%; padding: 10px; font-size: 1rem; box-sizing: border-box; border: 1px solid #ccc; border-radius: 6px; }
+  .buttons { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 16px; }
+  button { padding: 12px; font-size: 1.2rem; border: none; border-radius: 6px; background: #2563eb; color: #fff; cursor: pointer; }
+  button:hover { background: #1d4ed8; }
+  #result { margin-top: 20px; padding: 12px; border-radius: 6px; background: #ecfdf5; color: #065f46; min-height: 1.4em; font-weight: 600; }
+  #result.error { background: #fef2f2; color: #991b1b; }
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>Calculator</h1>
+  <label for="num1">First number</label>
+  <input type="text" id="num1" placeholder="e.g. 12" autocomplete="off">
+  <label for="num2">Second number</label>
+  <input type="text" id="num2" placeholder="e.g. 4" autocomplete="off">
+
+  <div class="buttons">
+    <button id="btn-add" title="Add">+</button>
+    <button id="btn-sub" title="Subtract">−</button>
+    <button id="btn-mul" title="Multiply">×</button>
+    <button id="btn-div" title="Divide">÷</button>
+  </div>
+
+  <div id="result" role="status" aria-live="polite">Result will appear here</div>
+</div>
+
+<script>
+// ---------- Required check 2: explicit operation functions ----------
+function add(a, b)      { return a + b; }
+function subtract(a, b) { return a - b; }
+function multiply(a, b) { return a * b; }
+function divide(a, b) {
+  if (b === 0) {
+    throw new Error("Cannot divide by zero.");
+  }
+  return a / b;
+}
+
+// ---------- Required check 1: read two numeric inputs ----------
+const input1 = document.getElementById("num1");
+const input2 = document.getElementById("num2");
+const resultBox = document.getElementById("result");
+
+function readNumber(inputEl, name) {
+  const raw = inputEl.value.trim();
+  if (raw === "") {
+    throw new Error("Please enter the " + name + " number.");
+  }
+  const value = Number(raw);
+  if (!Number.isFinite(value)) {
+    throw new Error("The " + name + " number is not valid. Use digits only, e.g. 12 or 3.5.");
+  }
+  return value;
+}
+
+// ---------- Required check 3: useful messages ----------
+function showResult(text) {
+  resultBox.textContent = text;
+  resultBox.classList.remove("error");
+}
+function showError(text) {
+  resultBox.textContent = text;
+  resultBox.classList.add("error");
+}
+
+function calculate(operation, symbol) {
+  try {
+    const a = readNumber(input1, "first");
+    const b = readNumber(input2, "second");
+    const answer = operation(a, b);
+    // Round to avoid 0.1 + 0.2 = 0.30000000000000004
+    const rounded = Math.round(answer * 1e10) / 1e10;
+    showResult(a + " " + symbol + " " + b + " = " + rounded);
+  } catch (err) {
+    showError(err.message);
+  }
+}
+
+document.getElementById("btn-add").addEventListener("click", () => calculate(add, "+"));
+document.getElementById("btn-sub").addEventListener("click", () => calculate(subtract, "−"));
+document.getElementById("btn-mul").addEventListener("click", () => calculate(multiply, "×"));
+document.getElementById("btn-div").addEventListener("click", () => calculate(divide, "÷"));
+</script>
+</body>
+</html>
