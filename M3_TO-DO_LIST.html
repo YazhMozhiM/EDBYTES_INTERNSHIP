@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Small Task List</title>
+<meta name="claude:search" content="A small task list app. Type a task, press Add, delete tasks with a button, and the list is saved in the browser so it comes back after a refresh. Plain HTML and JavaScript, similar to a simple to-do list.">
+<style>
+  :root {
+    --bg: #f6f7f9; --card: #ffffff; --text: #1d232b; --muted: #5d6875;
+    --accent: #2f6fed; --accent-text: #ffffff; --danger: #c0392b; --border: #d9dee5;
+    box-sizing: border-box;
+    padding-top: env(safe-area-inset-top, 0px);
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #14181d; --card: #1e242b; --text: #e8ecf1; --muted: #9aa5b1;
+      --accent: #6b9bff; --accent-text: #0e1116; --danger: #ff7b6b; --border: #333b45;
+      color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #14181d; --card: #1e242b; --text: #e8ecf1; --muted: #9aa5b1;
+    --accent: #6b9bff; --accent-text: #0e1116; --danger: #ff7b6b; --border: #333b45;
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 520px; margin: 0 auto; padding: 24px 16px; }
+  h1 { font-size: 1.5rem; margin: 0 0 16px; }
+  form { display: flex; gap: 8px; }
+  input[type="text"] { flex: 1; min-width: 0; padding: 10px 12px; font-size: 1rem;
+    border: 1px solid var(--border); border-radius: 8px; background: var(--card); color: var(--text); }
+  button { padding: 10px 14px; font-size: 1rem; border: 0; border-radius: 8px; cursor: pointer; }
+  #add-btn { background: var(--accent); color: var(--accent-text); }
+  .delete-btn { background: transparent; color: var(--danger); border: 1px solid var(--danger); padding: 6px 10px; font-size: .9rem; }
+  #message { min-height: 1.4em; margin: 8px 0; color: var(--danger); font-size: .95rem; }
+  ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+  li { display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; }
+  li span { overflow-wrap: anywhere; }
+  #empty { color: var(--muted); text-align: center; padding: 16px 0; }
+</style>
+</head>
+<body>
+<main>
+  <h1>My Tasks</h1>
+
+  <form id="task-form">
+    <input type="text" id="task-input" placeholder="Add a task…" maxlength="200" autocomplete="off" aria-label="New task">
+    <button type="submit" id="add-btn">Add</button>
+  </form>
+  <div id="message" role="alert"></div>
+
+  <ul id="task-list"></ul>
+  <p id="empty">No tasks yet. Add your first one above.</p>
+</main>
+
+<script>
+  // ---------- Save / load helper ----------
+  // If your starter pack supplies its own save/load helper, replace the bodies
+  // of these two functions (or call the supplied helper from inside them).
+  const STORAGE_KEY = "milestone3.tasks";
+
+  function loadTasks() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return [];
+      const data = JSON.parse(raw);
+      return Array.isArray(data) ? data : [];
+    } catch (err) {
+      return []; // empty or corrupted storage: start with an empty list
+    }
+  }
+
+  function saveTasks(tasks) {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(tasks));
+      return true;
+    } catch (err) {
+      return false; // storage blocked or full
+    }
+  }
+
+  // ---------- App state ----------
+  let tasks = loadTasks();
+
+  const form = document.getElementById("task-form");
+  const input = document.getElementById("task-input");
+  const list = document.getElementById("task-list");
+  const message = document.getElementById("message");
+  const emptyNote = document.getElementById("empty");
+
+  function showMessage(text) { message.textContent = text; }
+
+  function persist() {
+    if (!saveTasks(tasks)) {
+      showMessage("Couldn’t save your tasks. They will be lost on refresh.");
+    }
+  }
+
+  // ---------- Rendering ----------
+  function render() {
+    list.innerHTML = "";
+    tasks.forEach(function (task) {
+      const li = document.createElement("li");
+
+      const span = document.createElement("span");
+      span.textContent = task.text; // textContent keeps user input safe
+
+      const del = document.createElement("button");
+      del.type = "button";
+      del.className = "delete-btn";
+      del.textContent = "Delete";
+      del.setAttribute("aria-label", "Delete task: " + task.text);
+      del.addEventListener("click", function () { deleteTask(task.id); });
+
+      li.appendChild(span);
+      li.appendChild(del);
+      list.appendChild(li);
+    });
+    emptyNote.style.display = tasks.length ? "none" : "block";
+  }
+
+  // ---------- Actions ----------
+  function addTask(text) {
+    tasks.push({ id: Date.now() + "-" + Math.random().toString(36).slice(2, 7), text: text });
+    persist();   // required check 3: save after the change
+    render();
+  }
+
+  function deleteTask(id) {
+    tasks = tasks.filter(function (t) { return t.id !== id; });
+    persist();   // required check 3: save after the change
+    render();
+  }
+
+  form.addEventListener("submit", function (event) {
+    event.preventDefault();
+    const text = input.value.trim();
+    if (text === "") {                      // boundary case: blank or spaces only
+      showMessage("Please type a task first.");
+      input.focus();
+      return;
+    }
+    showMessage("");
+    addTask(text);
+    input.value = "";
+    input.focus();
+  });
+
+  // required check 4: tasks are loaded from storage on page start
+  render();
+</script>
+</body>
+</html>
